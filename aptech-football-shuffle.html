@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Aptech Football — Team Shuffle</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        colors: {
+          turf: { DEFAULT: '#0B3D24', mid: '#0F4A2A', card: '#124F2E', light: '#175C37' },
+          chalk: { DEFAULT: '#F2F5EF', dim: '#B9C7BE' },
+          redkit: { DEFAULT: '#D8262B', dark: '#A31D21', light: '#F0555A', tint: '#3A1315' },
+          blackkit: { DEFAULT: '#1B1B1B', mid: '#262626', light: '#3A3A3A', tint: '#141414' },
+          gold: { DEFAULT: '#D9A441', dark: '#B4822C', light: '#EFCB86' }
+        },
+        fontFamily: {
+          display: ['Anton', 'sans-serif'],
+          body: ['Inter', 'sans-serif'],
+          mono: ['"Space Mono"', 'monospace']
+        }
+      }
+    }
+  };
+</script>
+<style>
+  body {
+    background-color: #0B3D24;
+    background-image:
+      repeating-linear-gradient(100deg, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 60px, transparent 60px, transparent 120px);
+  }
+  .pitch-lines {
+    background-image:
+      radial-gradient(circle at center, transparent 78px, rgba(242,245,239,0.14) 79px, rgba(242,245,239,0.14) 80px, transparent 81px),
+      linear-gradient(rgba(242,245,239,0.14), rgba(242,245,239,0.14) 1px, transparent 1px);
+    background-position: center, center top;
+    background-size: auto, 100% 1px;
+  }
+  .dash-card {
+    border: 1.5px dashed rgba(242,245,239,0.22);
+  }
+  ::selection { background: #D9A441; color: #1B1B1B; }
+
+  input:focus-visible, button:focus-visible, textarea:focus-visible {
+    outline: 2px solid #D9A441;
+    outline-offset: 2px;
+  }
+
+  @keyframes spinKick {
+    0%   { transform: rotate(0deg) scale(1); }
+    45%  { transform: rotate(300deg) scale(1.12); }
+    100% { transform: rotate(720deg) scale(1); }
+  }
+  .spin-kick { animation: spinKick 0.75s cubic-bezier(.2,.9,.3,1); }
+
+  @keyframes fadeSlideUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .fade-slide-up { animation: fadeSlideUp 0.45s ease forwards; opacity: 0; }
+
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(0.85); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+  .pop-in { animation: popIn 0.25s ease forwards; }
+
+  .toast {
+    transition: opacity 0.25s ease, transform 0.25s ease;
+  }
+
+  @media print {
+    body * { visibility: hidden; }
+    #results, #results * { visibility: visible; }
+    #results { position: absolute; left: 0; top: 0; width: 100%; background: white !important; color: black !important; }
+    #results .no-print { display: none !important; }
+  }
+
+  .scrollbar-thin::-webkit-scrollbar { height: 6px; width: 6px; }
+  .scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(242,245,239,0.25); border-radius: 999px; }
+</style>
+</head>
+<body class="font-body text-chalk min-h-screen">
+
+  <!-- ===== HERO ===== -->
+  <header class="relative overflow-hidden pitch-lines border-b border-chalk/10">
+    <div class="max-w-6xl mx-auto px-5 sm:px-8 pt-10 pb-14 sm:pt-16 sm:pb-20 text-center relative z-10">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-gold/40 text-gold text-xs sm:text-sm font-mono tracking-widest uppercase mb-5">
+        <span class="w-1.5 h-1.5 rounded-full bg-gold"></span>
+        Matchday Squad Tool
+      </div>
+      <h1 class="font-display uppercase leading-[0.95] text-5xl sm:text-6xl md:text-7xl tracking-wide">
+        Aptech Football
+      </h1>
+      <p class="font-display uppercase text-gold text-3xl sm:text-4xl md:text-5xl tracking-wide mt-1">
+        Team Shuffle
+      </p>
+      <p class="max-w-xl mx-auto mt-5 text-chalk-dim/90 text-sm sm:text-base leading-relaxed">
+        Enter players by position, hit kick-off, and get a fair Red vs Black lineup in seconds.
+        No more picking favourites — let the shuffle decide.
+      </p>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-5 sm:px-8 py-10 sm:py-14 space-y-14">
+
+    <!-- ===== SQUAD BUILDER ===== -->
+    <section>
+      <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+        <div>
+          <p class="font-mono text-gold text-xs uppercase tracking-widest mb-1">Step 1</p>
+          <h2 class="font-display uppercase text-3xl sm:text-4xl tracking-wide">Build the Squad</h2>
+        </div>
+        <div class="flex items-center gap-2 bg-turf-card border border-chalk/15 rounded-full px-4 py-2">
+          <span class="text-chalk-dim text-xs uppercase tracking-wider font-mono">Total players</span>
+          <span id="totalCount" class="font-display text-xl text-gold leading-none">0</span>
+        </div>
+      </div>
+
+      <div id="positionGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- ===== SHUFFLE CONTROL ===== -->
+    <section class="flex flex-col items-center justify-center py-4">
+      <button id="shuffleBtn"
+        class="group relative w-40 h-40 sm:w-48 sm:h-48 rounded-full bg-gold hover:bg-gold-light text-turf font-display uppercase text-lg sm:text-xl tracking-wide flex flex-col items-center justify-center gap-1 shadow-[0_0_0_6px_rgba(217,164,65,0.15)] transition-transform active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed">
+        <span id="ballIcon" class="text-4xl sm:text-5xl leading-none">⚽</span>
+        <span>Kick Off</span>
+      </button>
+      <p id="shuffleHint" class="text-chalk-dim text-xs sm:text-sm mt-4 font-mono">Add at least 2 players to shuffle</p>
+      <button id="resetBtn" class="mt-3 text-xs sm:text-sm text-chalk-dim hover:text-redkit-light underline underline-offset-4 transition-colors">
+        Clear all players
+      </button>
+    </section>
+
+    <!-- ===== RESULTS ===== -->
+    <section id="results" class="hidden">
+      <div class="flex flex-wrap items-end justify-between gap-4 mb-6 no-print">
+        <div>
+          <p class="font-mono text-gold text-xs uppercase tracking-widest mb-1">Step 2</p>
+          <h2 class="font-display uppercase text-3xl sm:text-4xl tracking-wide">Tonight's Lineup</h2>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="copyBtn" class="px-4 py-2 rounded-lg border border-chalk/25 hover:border-gold hover:text-gold text-sm font-medium transition-colors">
+            Copy for WhatsApp
+          </button>
+          <button id="printBtn" class="px-4 py-2 rounded-lg border border-chalk/25 hover:border-gold hover:text-gold text-sm font-medium transition-colors">
+            Print sheet
+          </button>
+          <button id="reshuffleBtn" class="px-4 py-2 rounded-lg bg-gold text-turf hover:bg-gold-light text-sm font-semibold transition-colors">
+            Shuffle again
+          </button>
+        </div>
+      </div>
+
+      <p id="balanceNote" class="hidden mb-4 text-xs sm:text-sm font-mono text-gold/90 no-print"></p>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <!-- Red team card -->
+        <div class="bg-turf-card border-t-4 border-redkit rounded-2xl p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-display uppercase text-2xl sm:text-3xl text-redkit-light tracking-wide">Red Team</h3>
+            <span id="redTotal" class="font-mono text-sm bg-redkit/20 text-redkit-light px-3 py-1 rounded-full">0</span>
+          </div>
+          <div id="redList" class="space-y-4"></div>
+        </div>
+
+        <!-- Black team card -->
+        <div class="bg-turf-card border-t-4 border-chalk/60 rounded-2xl p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-display uppercase text-2xl sm:text-3xl text-chalk tracking-wide">Black Team</h3>
+            <span id="blackTotal" class="font-mono text-sm bg-blackkit-mid text-chalk px-3 py-1 rounded-full">0</span>
+          </div>
+          <div id="blackList" class="space-y-4"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-chalk/10 py-8 text-center text-chalk-dim text-xs font-mono no-print">
+    Aptech Football &middot; Fair squads, every matchday.
+  </footer>
+
+  <!-- Toast -->
+  <div id="toast" class="toast fixed bottom-5 left-1/2 -translate-x-1/2 translate-y-3 opacity-0 pointer-events-none z-50 bg-blackkit border border-gold/40 text-chalk text-sm px-4 py-3 rounded-lg shadow-xl font-medium"></div>
+
+<script>
+  // ---------- Config ----------
+  const POSITIONS = [
+    { key: 'gk',       label: 'Goalkeeper',  code: 'GK',  placeholder: 'e.g. Chinedu' },
+    { key: 'fullback', label: 'Fullback',    code: 'FB',  placeholder: 'e.g. Tunde' },
+    { key: 'cb',       label: 'Centre-Back', code: 'CB',  placeholder: 'e.g. Bayo' },
+    { key: 'midfield', label: 'Midfielder',  code: 'MID', placeholder: 'e.g. Segun' },
+    { key: 'wing',     label: 'Winger',      code: 'WNG', placeholder: 'e.g. Kunle' },
+    { key: 'striker',  label: 'Striker',     code: 'ST',  placeholder: 'e.g. Femi' },
+  ];
+
+  const squad = {};
+  POSITIONS.forEach(p => squad[p.key] = []);
+
+  const grid = document.getElementById('positionGrid');
+  const totalCountEl = document.getElementById('totalCount');
+  const shuffleBtn = document.getElementById('shuffleBtn');
+  const shuffleHint = document.getElementById('shuffleHint');
+  const ballIcon = document.getElementById('ballIcon');
+  const resultsSection = document.getElementById('results');
+  const toastEl = document.getElementById('toast');
+
+  // ---------- Build position cards ----------
+  POSITIONS.forEach(pos => {
+    const card = document.createElement('div');
+    card.className = 'dash-card rounded-2xl p-4 sm:p-5 bg-turf-card/60';
+    card.innerHTML = `
+      <div class="flex items-center gap-2 mb-3">
+        <span class="font-display text-turf bg-gold text-xs sm:text-sm px-2.5 py-1 rounded-md leading-none tracking-wide">${pos.code}</span>
+        <h3 class="font-semibold text-sm sm:text-base">${pos.label}</h3>
+        <span id="count-${pos.key}" class="ml-auto font-mono text-xs text-chalk-dim">0</span>
+      </div>
+      <div class="flex gap-2 mb-3">
+        <label for="input-${pos.key}" class="sr-only">Add ${pos.label} player(s)</label>
+        <input id="input-${pos.key}" type="text" placeholder="${pos.placeholder} (comma-separate for many)"
+          class="flex-1 min-w-0 bg-turf border border-chalk/20 rounded-lg px-3 py-2 text-sm placeholder:text-chalk-dim/70 focus:border-gold outline-none transition-colors" />
+        <button data-key="${pos.key}" class="add-btn shrink-0 bg-gold hover:bg-gold-light text-turf font-semibold text-sm px-3 py-2 rounded-lg transition-colors">
+          Add
+        </button>
+      </div>
+      <div id="chips-${pos.key}" class="flex flex-wrap gap-2 min-h-[1.75rem]"></div>
+    `;
+    grid.appendChild(card);
+  });
+
+  // ---------- Wire up add buttons / enter key ----------
+  POSITIONS.forEach(pos => {
+    const input = document.getElementById(`input-${pos.key}`);
+    const btn = grid.querySelector(`.add-btn[data-key="${pos.key}"]`);
+    const addFn = () => addPlayers(pos.key, input);
+    btn.addEventListener('click', addFn);
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); addFn(); }
+    });
+  });
+
+  function addPlayers(key, input) {
+    const raw = input.value;
+    if (!raw || !raw.trim()) return;
+    const names = raw.split(',').map(n => n.trim()).filter(Boolean);
+    let added = 0, skipped = 0;
+    names.forEach(name => {
+      const exists = squad[key].some(p => p.toLowerCase() === name.toLowerCase());
+      if (exists) { skipped++; return; }
+      squad[key].push(name);
+      added++;
+    });
+    input.value = '';
+    renderChips(key);
+    updateTotals();
+    if (added) showToast(`Added ${added} player${added > 1 ? 's' : ''} to ${labelFor(key)}`);
+    if (skipped) showToast(`Skipped ${skipped} duplicate name${skipped > 1 ? 's' : ''}`, true);
+    input.focus();
+  }
+
+  function removePlayer(key, index) {
+    squad[key].splice(index, 1);
+    renderChips(key);
+    updateTotals();
+  }
+
+  function renderChips(key) {
+    const container = document.getElementById(`chips-${key}`);
+    container.innerHTML = squad[key].map((name, i) => `
+      <span class="pop-in inline-flex items-center gap-1.5 bg-turf-light/60 border border-chalk/15 rounded-full pl-3 pr-1.5 py-1 text-xs sm:text-sm">
+        ${escapeHtml(name)}
+        <button aria-label="Remove ${escapeHtml(name)}" data-key="${key}" data-index="${i}" class="remove-btn w-4 h-4 flex items-center justify-center rounded-full bg-chalk/15 hover:bg-redkit hover:text-white text-[10px] leading-none transition-colors">✕</button>
+      </span>
+    `).join('');
+    document.getElementById(`count-${key}`).textContent = squad[key].length;
+    container.querySelectorAll('.remove-btn').forEach(btn => {
+      btn.addEventListener('click', () => removePlayer(btn.dataset.key, Number(btn.dataset.index)));
+    });
+  }
+
+  function updateTotals() {
+    const total = POSITIONS.reduce((sum, p) => sum + squad[p.key].length, 0);
+    totalCountEl.textContent = total;
+    const ready = total >= 2;
+    shuffleBtn.disabled = !ready;
+    shuffleHint.textContent = ready
+      ? `${total} player${total > 1 ? 's' : ''} ready — ${Math.floor(total / 2)} a side`
+      : 'Add at least 2 players to shuffle';
+  }
+
+  function labelFor(key) { return POSITIONS.find(p => p.key === key).label; }
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  // ---------- Reset ----------
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    const total = POSITIONS.reduce((sum, p) => sum + squad[p.key].length, 0);
+    if (total === 0) return;
+    if (!confirm('Clear every player from the squad list? This can’t be undone.')) return;
+    POSITIONS.forEach(p => { squad[p.key] = []; renderChips(p.key); });
+    updateTotals();
+    resultsSection.classList.add('hidden');
+    showToast('Squad cleared');
+  });
+
+  // ---------- Shuffle logic ----------
+  function shuffleArray(arr) {
+    const copy = [...arr];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  function computeTeams() {
+    const red = {}, black = {};
+    POSITIONS.forEach(pos => {
+      red[pos.key] = []; black[pos.key] = [];
+      const shuffled = shuffleArray(squad[pos.key]);
+      const startWithRed = Math.random() < 0.5;
+      shuffled.forEach((name, i) => {
+        const goesRed = (i % 2 === 0) === startWithRed;
+        (goesRed ? red : black)[pos.key].push(name);
+      });
+    });
+    return { red, black };
+  }
+
+  function renderTeamList(containerId, teamData) {
+    const container = document.getElementById(containerId);
+    container.innerHTML = '';
+    let jerseyNum = 1;
+    let any = false;
+    POSITIONS.forEach(pos => {
+      const players = teamData[pos.key];
+      if (!players.length) return;
+      any = true;
+      const group = document.createElement('div');
+      group.innerHTML = `
+        <p class="font-mono text-[11px] uppercase tracking-widest text-chalk-dim mb-1.5">${pos.label}</p>
+        <ul class="space-y-1.5">
+          ${players.map(name => {
+            const row = `
+              <li class="fade-slide-up flex items-center gap-2.5 text-sm sm:text-base" style="animation-delay:${(jerseyNum - 1) * 45}ms">
+                <span class="font-mono text-xs w-6 h-6 flex items-center justify-center rounded-full bg-chalk/10 text-chalk-dim">${jerseyNum}</span>
+                <span>${escapeHtml(name)}</span>
+              </li>`;
+            jerseyNum++;
+            return row;
+          }).join('')}
+        </ul>
+      `;
+      container.appendChild(group);
+    });
+    if (!any) {
+      container.innerHTML = `<p class="text-chalk-dim text-sm italic">No players assigned.</p>`;
+    }
+  }
+
+  function runShuffle() {
+    const total = POSITIONS.reduce((sum, p) => sum + squad[p.key].length, 0);
+    if (total < 2) { showToast('Add at least 2 players first', true); return; }
+
+    ballIcon.classList.remove('spin-kick');
+    void ballIcon.offsetWidth; // restart animation
+    ballIcon.classList.add('spin-kick');
+    shuffleBtn.disabled = true;
+
+    setTimeout(() => {
+      const { red, black } = computeTeams();
+      renderTeamList('redList', red);
+      renderTeamList('blackList', black);
+
+      const redTotal = Object.values(red).reduce((s, a) => s + a.length, 0);
+      const blackTotal = Object.values(black).reduce((s, a) => s + a.length, 0);
+      document.getElementById('redTotal').textContent = redTotal;
+      document.getElementById('blackTotal').textContent = blackTotal;
+
+      const note = document.getElementById('balanceNote');
+      if (Math.abs(redTotal - blackTotal) > 1) {
+        note.textContent = `Heads up: squad size is odd across several positions, so teams differ by ${Math.abs(redTotal - blackTotal)} players.`;
+        note.classList.remove('hidden');
+      } else {
+        note.classList.add('hidden');
+      }
+
+      resultsSection.classList.remove('hidden');
+      resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      shuffleBtn.disabled = false;
+    }, 650);
+  }
+
+  document.getElementById('shuffleBtn').addEventListener('click', runShuffle);
+  document.getElementById('reshuffleBtn').addEventListener('click', runShuffle);
+
+  // ---------- Copy / Print ----------
+  document.getElementById('copyBtn').addEventListener('click', () => {
+    const build = (title, team) => {
+      let lines = [`${title}`];
+      POSITIONS.forEach(pos => {
+        if (team[pos.key].length) lines.push(`${pos.code}: ${team[pos.key].join(', ')}`);
+      });
+      return lines.join('\n');
+    };
+    const { red, black } = lastTeams();
+    if (!red) { showToast('Shuffle teams before copying', true); return; }
+    const text = `APTECH FC — MATCHDAY LINEUP\n\n🔴 ${build('RED TEAM', red)}\n\n⚫ ${build('BLACK TEAM', black)}`;
+    navigator.clipboard.writeText(text)
+      .then(() => showToast('Lineup copied — paste it into WhatsApp'))
+      .catch(() => showToast('Could not copy — try selecting the text manually', true));
+  });
+
+  document.getElementById('printBtn').addEventListener('click', () => {
+    if (resultsSection.classList.contains('hidden')) { showToast('Shuffle teams before printing', true); return; }
+    window.print();
+  });
+
+  // Track last computed teams for copy (re-derive from DOM-independent state)
+  let _lastRed = null, _lastBlack = null;
+  const originalCompute = computeTeams;
+  computeTeams = function () {
+    const result = originalCompute();
+    _lastRed = result.red;
+    _lastBlack = result.black;
+    return result;
+  };
+  function lastTeams() { return { red: _lastRed, black: _lastBlack }; }
+
+  // ---------- Toast ----------
+  let toastTimer;
+  function showToast(message, isWarning = false) {
+    clearTimeout(toastTimer);
+    toastEl.textContent = message;
+    toastEl.classList.toggle('border-redkit/60', isWarning);
+    toastEl.classList.toggle('border-gold/40', !isWarning);
+    toastEl.classList.remove('opacity-0', 'translate-y-3');
+    toastEl.classList.add('opacity-100', 'translate-y-0');
+    toastTimer = setTimeout(() => {
+      toastEl.classList.remove('opacity-100', 'translate-y-0');
+      toastEl.classList.add('opacity-0', 'translate-y-3');
+    }, 2600);
+  }
+
+  // ---------- Init ----------
+  POSITIONS.forEach(p => renderChips(p.key));
+  updateTotals();
+</script>
+</body>
+</html>
